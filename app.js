@@ -28,6 +28,12 @@ const KITS = {
                    itens: '2 potes · 360 cápsulas + brinde Melatonina Spray', avista: 'R$ 327,00', parc: '12x de R$ 34,20' },
   'm9_normal':   { produto: 'mag', nome: '5 Magnésios – 9 meses', nomeTermo: 'Mag 9 meses + brinde',
                    itens: '3 potes · 540 cápsulas + brinde Melatonina Spray', avista: 'R$ 397,00', parc: '12x de R$ 41,52' },
+  'i3_normal':   { produto: 'insuglin', nome: 'Insuglin – 3 meses', nomeTermo: 'KIT 3 MESES',
+                   itens: '1 pote de cápsulas + 2 frascos + brinde e-book Diabetes sob Controle', avista: 'R$ 397,00', parc: '12x de R$ 41,52' },
+  'i6_normal':   { produto: 'insuglin', nome: 'Insuglin – 6 meses (5+1)', nomeTermo: 'KIT 6 MESES',
+                   itens: '1 pote de cápsulas + 5 frascos', avista: 'R$ 497,00', parc: '12x de R$ 51,98' },
+  'i8_normal':   { produto: 'insuglin', nome: 'Insuglin – 8 meses', nomeTermo: 'KIT 8 MESES',
+                   itens: '1 pote de cápsulas + 7 frascos', avista: 'R$ 697,00', parc: '12x de R$ 72,89' },
 };
 
 // Durações disponíveis em cada produto. Famevity não tem preço com desconto.
@@ -36,20 +42,36 @@ const PRODUTOS = {
     durs: [['3m', '3 meses'], ['5m', '5 meses'], ['7m', '7 meses'], ['ultra', 'ULTRA']] },
   famevity:  { label: 'Kit Famevity', temDesconto: false,
     durs: [['f2m', '2 meses'], ['f4m', '4 meses'], ['f8m', '8 meses']] },
-  norvy:     { label: 'Kit Norvy', marca: 'norvy', temDesconto: false, descontoMax: 10,
+  norvy:     { label: 'Kit Norvy', marca: 'norvy', temDesconto: false, descontoMax: 10, usaFatores: true,
     durs: [['ni', 'Protocolo Inicial'], ['nc', 'Protocolo Completo']] },
-  mag:       { label: 'Norvy 5 Magnésios', marca: 'norvy', temDesconto: false, descontoMax: 10,
+  mag:       { label: 'Norvy 5 Magnésios', marca: 'norvy', temDesconto: false, descontoMax: 10, usaFatores: true,
     durs: [['m6', '6 meses'], ['m9', '9 meses']] },
+  insuglin:  { label: 'Insuglin', temDesconto: false, usaFatores: true,
+    durs: [['i3', '3 meses'], ['i6', '6 meses'], ['i8', '8 meses']] },
 };
+
+// Formas de pagamento: o Insuglin escolhe boleto, pix ou cartão; os outros, à vista/parcelado
+const PAG_PADRAO = [['ambos', 'Ambas as opções'], ['avista', 'À vista'], ['parcelado', 'Parcelado']];
+const PAG_INSUGLIN = [['boleto', 'Boleto à vista'], ['pix', 'Pix à vista'], ['cartao', 'Cartão de crédito']];
+
+function opcoesPagamento(prod) {
+  return prod === 'insuglin' ? PAG_INSUGLIN : PAG_PADRAO;
+}
+
+// Se a forma de pagamento do pedido não existe no produto novo, usa a primeira
+function ajustarPagamento(p) {
+  const ops = opcoesPagamento(produtoDoKit(p.kit));
+  if (!ops.some(o => o[0] === p.pagamento)) p.pagamento = ops[0][0];
+}
 
 // Produtos da Norvy (Kit Norvy e 5 Magnésios): desconto em %, parcelas e termo da Norvy
 function ehNorvy(kit) {
   return PRODUTOS[produtoDoKit(kit)].marca === 'norvy';
 }
 
-// Multiplicadores das parcelas da Norvy (parcela = valor à vista × fator).
-// Tirados da tabela oficial do Protocolo Completo (R$ 489) e valem pra todos os
-// produtos Norvy; servem pra calcular as parcelas quando há desconto.
+// Multiplicadores das parcelas (parcela = valor à vista × fator). Tirados da tabela
+// oficial do Protocolo Completo Norvy (R$ 489); valem pra Norvy, 5 Magnésios e
+// Insuglin e servem pra calcular as parcelas quando o valor muda (ex: desconto).
 const FATORES_NORVY = [489.00, 262.84, 178.16, 135.45, 109.83, 92.83, 80.75, 71.09, 64.44, 59.12, 54.77, 51.14]
   .map(v => v / 489);
 
@@ -63,6 +85,8 @@ const TABELAS_PARCELAS = {
   48900: [489.00, 262.84, 178.16, 135.45, 109.83, 92.83, 80.75, 71.09, 64.44, 59.12, 54.77, 51.14],
   32700: [327.00, 175.76, 119.14, 90.58, 73.44, 62.07, 54.00, 47.54, 43.09, 39.53, 36.62, 34.20],
   39700: [397.00, 213.39, 144.64, 109.97, 89.17, 75.36, 65.56, 57.71, 52.32, 48.00, 44.46, 41.52],
+  49700: [497.00, 267.14, 181.07, 137.67, 111.63, 94.35, 82.08, 72.25, 65.49, 60.09, 55.66, 51.98],
+  69700: [697.00, 374.64, 253.94, 193.07, 156.55, 132.31, 115.10, 101.33, 91.85, 84.27, 78.06, 72.89],
 };
 
 function produtoDoKit(kit) {
@@ -214,7 +238,16 @@ function selDur(el, val) {
   document.querySelectorAll('.kit-card').forEach(c => c.classList.toggle('kit-card-ativo', c.id === 'card-' + prod));
   document.getElementById('card-' + prod).appendChild(document.getElementById('kit-detalhes'));
   selDurVal = val;
+  renderPagOpts();
   preencherValoresKit();
+}
+
+function renderPagOpts() {
+  const ops = opcoesPagamento(selProdVal);
+  if (!ops.some(o => o[0] === selPagVal)) selPagVal = ops[0][0];
+  document.getElementById('pag-opts').innerHTML = ops.map(([v, l]) =>
+    `<div class="pag-btn ${v === selPagVal ? 'sel' : ''}" onclick="selPag(this,'${v}')">${l}</div>`
+  ).join('');
 }
 
 function selDesconto(val) {
@@ -253,7 +286,7 @@ const TAXA_PARCELA = 0.0349;
 function calcParcelas(pv, kit) {
   const tabela = TABELAS_PARCELAS[Math.round(pv * 100)];
   if (tabela) return tabela.map((valor, i) => ({ n: i + 1, valor }));
-  if (kit && ehNorvy(kit)) {
+  if (kit && PRODUTOS[produtoDoKit(kit)].usaFatores) {
     return FATORES_NORVY.map((f, i) => ({ n: i + 1, valor: Math.round(pv * f * 100) / 100 }));
   }
   const arr = [];
@@ -417,9 +450,8 @@ function clearForm() {
     .forEach(id => document.getElementById(id).value = '');
   document.getElementById('f-data').value = todayStr();
   document.getElementById('f-status').value = 'agendar';
-  selProduto('calmidrol');
-  document.querySelectorAll('.pag-btn').forEach((b, i) => b.classList.toggle('sel', i === 0));
   selPagVal = 'ambos';
+  selProduto('calmidrol');
   esconderConfirmacaoEndereco();
 }
 
@@ -540,6 +572,11 @@ ${comCheckbox ? `<td><input type="checkbox" class="row-check" value="${p.id}"></
     <optgroup label="Norvy 5 Magnésios">
       <option value="m6_normal" ${p.kit==='m6_normal'?'selected':''}>Mag 6 meses</option>
       <option value="m9_normal" ${p.kit==='m9_normal'?'selected':''}>Mag 9 meses</option>
+    </optgroup>
+    <optgroup label="Insuglin">
+      <option value="i3_normal" ${p.kit==='i3_normal'?'selected':''}>Insuglin 3 meses</option>
+      <option value="i6_normal" ${p.kit==='i6_normal'?'selected':''}>Insuglin 6 meses</option>
+      <option value="i8_normal" ${p.kit==='i8_normal'?'selected':''}>Insuglin 8 meses</option>
     </optgroup>
   </select>
 </td>
@@ -768,6 +805,7 @@ function updKitRow(id, sel) {
     p.kit = val;
     if (!ehNorvy(val)) p.desconto = 0;
     aplicarPrecoPadrao(p);
+    ajustarPagamento(p);
     saveData();
     stats();
   }
@@ -810,6 +848,7 @@ function gerarTermo(p) {
   const comp = p.comp ? '\n▸ COMPLEMENTO – ' + p.comp : '';
   const cidade = [p.cidade, p.uf].filter(Boolean).join(' - ');
 
+  if (produtoDoKit(p.kit) === 'insuglin') return gerarTermoInsuglin(p, k, avista, parc);
   if (ehNorvy(p.kit)) return gerarTermoNorvy(p, k, avista, parc);
 
   const famevity = produtoDoKit(p.kit) === 'famevity';
@@ -870,6 +909,30 @@ function blocoPedidoFamevity(k, avista, parc, pagamento) {
 // "R$ 347" quando não tem centavos, "R$ 329,65" quando tem
 function fmtValorCurto(n) {
   return Math.round(n * 100) % 100 === 0 ? 'R$ ' + Math.round(n) : 'R$ ' + fmtMoeda(n);
+}
+
+function gerarTermoInsuglin(p, k, avista, parc) {
+  const avistaTxt = 'R$ ' + fmtMoeda(parseValorBR(avista));
+  const m = (parc || '').match(/^(\d+)x/);
+  const parcTxt = (m ? m[1] : '12') + 'x de R$ ' + fmtMoeda(parseValorBR((parc || '').split('R$')[1]));
+
+  let valor;
+  if (p.pagamento === 'pix')         valor = avistaTxt + ' - Pix à Vista';
+  else if (p.pagamento === 'cartao') valor = parcTxt + ' - Cartão de Crédito';
+  else                               valor = avistaTxt + ' - Boleto à Vista';
+
+  return `Declaração de Confirmação de Compra
+
+Eu, ${p.nome || '—'}, portador do CPF ${p.cpf || '—'} confirmo a compra do produto INSUGLIN, comprometendo-me a realizar o pagamento no ato do recebimento, conforme as condições acordadas.
+
+Advertência
+
+Em caso de inadimplemento, estou ciente de que será aplicada uma multa de 10% sobre o valor do produto, juros de 1% ao mês, correção monetária com base no IGPM-FGV, e honorários advocatícios no percentual de 20% sobre o montante devido.
+
+Data: ${fmtData(p.data)} - ${k.nomeTermo}
+VALOR ${valor}
+
+Você confirma os termos acima e o envio, sim ou não?`;
 }
 
 function gerarTermoNorvy(p, k, avista, parc) {
@@ -935,6 +998,9 @@ let vmEditMode = false;
 let vmCepTimer = null;
 
 function fmtPagamento(v) {
+  if (v === 'boleto') return 'Boleto à vista';
+  if (v === 'pix') return 'Pix à vista';
+  if (v === 'cartao') return 'Cartão de crédito';
   if (v === 'avista') return 'À vista';
   if (v === 'parcelado') return 'Parcelado';
   return 'Ambas as opções';
@@ -1139,9 +1205,7 @@ function renderModalBody() {
       </div>
       <label class="pag-label">Forma de pagamento</label>
       <div class="pag-opts">
-        <div class="pag-btn ${p.pagamento==='ambos'?'sel':''}" onclick="vmSelPag('ambos')">Ambas</div>
-        <div class="pag-btn ${p.pagamento==='avista'?'sel':''}" onclick="vmSelPag('avista')">À vista</div>
-        <div class="pag-btn ${p.pagamento==='parcelado'?'sel':''}" onclick="vmSelPag('parcelado')">Parcelado</div>
+        ${opcoesPagamento(prod).map(([v, l]) => `<div class="pag-btn ${p.pagamento===v?'sel':''}" onclick="vmSelPag('${v}')">${l}</div>`).join('')}
       </div>
     </div>
 
@@ -1259,6 +1323,7 @@ function aplicarKitModal(dur, tipo) {
   p.kit = kit;
   if (!ehNorvy(kit)) p.desconto = 0;
   aplicarPrecoPadrao(p);
+  ajustarPagamento(p);
   saveData();
   stats();
   render();
