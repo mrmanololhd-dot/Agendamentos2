@@ -248,6 +248,7 @@ function renderPagOpts() {
   document.getElementById('pag-opts').innerHTML = ops.map(([v, l]) =>
     `<div class="pag-btn ${v === selPagVal ? 'sel' : ''}" onclick="selPag(this,'${v}')">${l}</div>`
   ).join('');
+  atualizarCampoParcelas();
 }
 
 function selDesconto(val) {
@@ -326,6 +327,16 @@ function selPag(el, val) {
   document.querySelectorAll('.pag-btn').forEach(b => b.classList.remove('sel'));
   el.classList.add('sel');
   selPagVal = val;
+  atualizarCampoParcelas();
+}
+
+// Boleto e pix são só à vista: nesses casos o campo de parcelas some
+function semParcelas(pagamento) {
+  return pagamento === 'boleto' || pagamento === 'pix';
+}
+
+function atualizarCampoParcelas() {
+  document.getElementById('f-parcelamento').closest('.form-group').style.display = semParcelas(selPagVal) ? 'none' : '';
 }
 
 // ===== CEP =====
@@ -918,7 +929,7 @@ function gerarTermoInsuglin(p, k, avista, parc) {
 
   let valor;
   if (p.pagamento === 'pix')         valor = avistaTxt + ' - Pix à Vista';
-  else if (p.pagamento === 'cartao') valor = parcTxt + ' - Cartão de Crédito';
+  else if (p.pagamento === 'cartao') valor = avistaTxt + ' ou ' + parcTxt + ' - Cartão de Crédito';
   else                               valor = avistaTxt + ' - Boleto à Vista';
 
   return `Declaração de Confirmação de Compra
@@ -1201,7 +1212,7 @@ function renderModalBody() {
       </div>` : ''}
       <div class="vm-2col kit-valor-grid">
         <div class="form-group"><label>Valor à vista (R$)</label><input type="text" id="vm-valor-avista" value="${fmtMoeda(avistaNum)}"></div>
-        <div class="form-group"><label>Parcelamento</label><select id="vm-parcelamento"></select></div>
+        <div class="form-group" ${semParcelas(p.pagamento) ? 'style="display:none"' : ''}><label>Parcelamento</label><select id="vm-parcelamento"></select></div>
       </div>
       <label class="pag-label">Forma de pagamento</label>
       <div class="pag-opts">
